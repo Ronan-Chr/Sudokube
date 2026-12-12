@@ -802,6 +802,7 @@
     <div>
       <div class="hud-name">Sudokube</div>
       <button class="back-btn" id="guide-toggle">Guide</button>
+      <button class="back-btn" id="hint-btn">Hint</button>
       <div class="hud-id" id="hud-id">—</div>
     </div>
     <button class="back-btn" id="back-from-game">← Menu</button>
@@ -947,6 +948,7 @@ const EMPTY_COLOR = 0x20242c;
 const CLUE_COLOR = 0x1188d8;
 const CONFLICT_COLOR = 0xd83a3a;
 const COMPLETE_COLOR = 0x2fb865;
+const HINT_COLOR = 0x228a4a;
 const SELECT_EMISSIVE = 0x2f3a18;
 const CONFLICT_SELECT_EMISSIVE = 0x180202;
 
@@ -994,6 +996,7 @@ function setCellFace(mesh, value, isClue) {
   mesh.userData.entryValue = 0;
   mesh.userData.entryConflict = false;
   mesh.userData.completed = false;
+  mesh.userData.hinted = false;
   mesh.userData.shakeStart = 0;
   mesh.material.map = null;
   mesh.material.emissive?.set(0x000000);
@@ -1011,6 +1014,7 @@ function clearCellFace(mesh, color) {
   mesh.userData.entryValue = 0;
   mesh.userData.entryConflict = false;
   mesh.userData.completed = false;
+  mesh.userData.hinted = false;
   mesh.userData.shakeStart = 0;
   if (mesh.userData.digit) {
     mesh.userData.digit.visible = false;
@@ -1123,6 +1127,7 @@ let selectedCell = null;
 let completedPlanes = new Set();
 let guideVisible = false;
 let currentPuzzleId = null;
+let puzzleAssisted = false;
 let puzzleStartTime = 0;
 let completionStarted = false;
 const targetQuaternion = new THREE.Quaternion();
@@ -1355,6 +1360,7 @@ function applyPlaneVisibility() {
     const isBehindOrSelected = depth >= activeDepth;
     mesh.visible = isBehindOrSelected;
     if (mesh.userData.entryConflict) mesh.material.color.set(CONFLICT_COLOR);
+    else if (mesh.userData.hinted) mesh.material.color.set(HINT_COLOR);
     else if (mesh.userData.completed) mesh.material.color.set(COMPLETE_COLOR);
     else if (mesh.userData.clueValue) mesh.material.color.set(CLUE_COLOR);
     else mesh.material.color.set(EMPTY_COLOR);
@@ -1700,8 +1706,48 @@ document.getElementById('guide-toggle').addEventListener('click', () => {
   guideVisible = !guideVisible;
   guideEl.classList.toggle('show', guideVisible);
   guideEl.setAttribute('aria-hidden', String(!guideVisible));
+  if (guideVisible) markAssisted();
   renderGuide();
 });
+
+function updateHudId() {
+  const id = `EASY · #${String(currentPuzzleId || 0).padStart(3, '0')}`;
+  const cheated = puzzleAssisted || Storage.isAssisted('easy', currentPuzzleId);
+  document.getElementById('hud-id').textContent = cheated ? `${id} · CHEATED PUZZLE` : id;
+}
+
+function markAssisted() {
+  if (puzzleAssisted) return;
+  puzzleAssisted = true;
+  updateHudId();
+}
+
+function giveHint() {
+  if (currentScreen !== 'game-hud' || animating) return;
+  const view = FACE_VIEWS[activeFace];
+  const selected = layerCoord(activeFace, activeDepth);
+  const emptyCells = cellMeshes.filter(mesh =>
+    mesh.userData[view.axis] === selected &&
+    !mesh.userData.clueValue &&
+    !mesh.userData.entryValue
+  );
+  if (!emptyCells.length) {
+    showToast('No empty cells on this layer');
+    return;
+  }
+  const hintCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+  hintCell.userData.entryValue = solutionValue(hintCell);
+  hintCell.userData.hinted = true;
+  markAssisted();
+  playSound('entry');
+  updateEntryConflicts();
+  updateCompletedPlanes();
+  if (selectedCell === hintCell || selectedCell?.userData.completed) selectedCell = null;
+  updateDigitFaces();
+  applyPlaneVisibility();
+}
+
+document.getElementById('hint-btn').addEventListener('click', giveHint);
 
 document.getElementById('game-hud').addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
@@ -2048,8 +2094,9 @@ function completePuzzleAnimation() {
   guideEl.classList.remove('show');
   guideEl.setAttribute('aria-hidden', 'true');
   document.getElementById('complete-title').textContent = `Puzzle #${String(currentPuzzleId || 0).padStart(3, '0')} completed`;
-  document.getElementById('complete-sub').textContent = `Completed in ${formatElapsed(performance.now() - puzzleStartTime)}`;
-  Storage.markCompleted('easy', currentPuzzleId);
+  const completedIn = `Completed in ${formatElapsed(performance.now() - puzzleStartTime)}`;
+  document.getElementById('complete-sub').textContent = puzzleAssisted ? `${completedIn} · Cheated Puzzle` : completedIn;
+  Storage.markCompleted('easy', currentPuzzleId, puzzleAssisted);
   refreshStats();
 
   const startY = cubeGroup.position.y;
@@ -2182,7 +2229,8 @@ function launchPuzzle(mode, specificId) {
   currentSolution = entry.solution || SOLUTION;
   puzzleStartTime = performance.now();
   completionStarted = false;
-  document.getElementById('hud-id').textContent = `EASY · #${String(entry.id).padStart(3,'0')}`;
+  puzzleAssisted = false;
+  updateHudId();
 
   verticalPlaneTransition(() => {
     // Recolour cells once the intro cube has moved offscreen.
