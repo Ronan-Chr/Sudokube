@@ -948,6 +948,7 @@ const EMPTY_COLOR = 0x20242c;
 const CLUE_COLOR = 0x1188d8;
 const CONFLICT_COLOR = 0xd83a3a;
 const COMPLETE_COLOR = 0x2fb865;
+const HINT_COLOR = 0x228a4a;
 const SELECT_EMISSIVE = 0x2f3a18;
 const CONFLICT_SELECT_EMISSIVE = 0x180202;
 
@@ -995,6 +996,7 @@ function setCellFace(mesh, value, isClue) {
   mesh.userData.entryValue = 0;
   mesh.userData.entryConflict = false;
   mesh.userData.completed = false;
+  mesh.userData.hinted = false;
   mesh.userData.shakeStart = 0;
   mesh.material.map = null;
   mesh.material.emissive?.set(0x000000);
@@ -1012,6 +1014,7 @@ function clearCellFace(mesh, color) {
   mesh.userData.entryValue = 0;
   mesh.userData.entryConflict = false;
   mesh.userData.completed = false;
+  mesh.userData.hinted = false;
   mesh.userData.shakeStart = 0;
   if (mesh.userData.digit) {
     mesh.userData.digit.visible = false;
@@ -1356,6 +1359,7 @@ function applyPlaneVisibility() {
     const isBehindOrSelected = depth >= activeDepth;
     mesh.visible = isBehindOrSelected;
     if (mesh.userData.entryConflict) mesh.material.color.set(CONFLICT_COLOR);
+    else if (mesh.userData.hinted) mesh.material.color.set(HINT_COLOR);
     else if (mesh.userData.completed) mesh.material.color.set(COMPLETE_COLOR);
     else if (mesh.userData.clueValue) mesh.material.color.set(CLUE_COLOR);
     else mesh.material.color.set(EMPTY_COLOR);
@@ -1719,6 +1723,7 @@ function giveHint() {
   }
   const hintCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
   hintCell.userData.entryValue = solutionValue(hintCell);
+  hintCell.userData.hinted = true;
   playSound('entry');
   updateEntryConflicts();
   updateCompletedPlanes();
