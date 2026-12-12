@@ -30,18 +30,21 @@ const Storage = {
   markPlayed(difficulty, puzzleId) {
     const data = _load();
     if (!data[difficulty]) data[difficulty] = {};
-    data[difficulty][puzzleId] = { playedAt: Date.now() };
+    data[difficulty][puzzleId] = { ...data[difficulty][puzzleId], playedAt: Date.now() };
     _save(data);
   },
 
-  // Mark a puzzle as completed
-  markCompleted(difficulty, puzzleId) {
+  // Mark a puzzle as completed (assisted = Guide or Hint was used)
+  markCompleted(difficulty, puzzleId, assisted = false) {
     const data = _load();
     if (!data[difficulty]) data[difficulty] = {};
+    const previous = data[difficulty][puzzleId] || {};
+    const solvedCleanBefore = previous.completed && !previous.assisted;
     data[difficulty][puzzleId] = {
-      ...data[difficulty][puzzleId],
+      ...previous,
       completedAt: Date.now(),
       completed: true,
+      assisted: solvedCleanBefore ? false : assisted,
     };
     _save(data);
   },
@@ -61,6 +64,12 @@ const Storage = {
         .filter(([, v]) => v.completed)
         .map(([k]) => Number(k))
     );
+  },
+
+  // True if the puzzle was completed with Guide or Hint
+  isAssisted(difficulty, puzzleId) {
+    const data = _load();
+    return !!data[difficulty]?.[puzzleId]?.assisted;
   },
 
   // Get total stats
