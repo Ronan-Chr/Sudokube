@@ -802,6 +802,7 @@
     <div>
       <div class="hud-name">Sudokube</div>
       <button class="back-btn" id="guide-toggle">Guide</button>
+      <button class="back-btn" id="hint-btn">Hint</button>
       <div class="hud-id" id="hud-id">—</div>
     </div>
     <button class="back-btn" id="back-from-game">← Menu</button>
@@ -1702,6 +1703,31 @@ document.getElementById('guide-toggle').addEventListener('click', () => {
   guideEl.setAttribute('aria-hidden', String(!guideVisible));
   renderGuide();
 });
+
+function giveHint() {
+  if (currentScreen !== 'game-hud' || animating) return;
+  const view = FACE_VIEWS[activeFace];
+  const selected = layerCoord(activeFace, activeDepth);
+  const emptyCells = cellMeshes.filter(mesh =>
+    mesh.userData[view.axis] === selected &&
+    !mesh.userData.clueValue &&
+    !mesh.userData.entryValue
+  );
+  if (!emptyCells.length) {
+    showToast('No empty cells on this layer');
+    return;
+  }
+  const hintCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+  hintCell.userData.entryValue = solutionValue(hintCell);
+  playSound('entry');
+  updateEntryConflicts();
+  updateCompletedPlanes();
+  if (selectedCell === hintCell || selectedCell?.userData.completed) selectedCell = null;
+  updateDigitFaces();
+  applyPlaneVisibility();
+}
+
+document.getElementById('hint-btn').addEventListener('click', giveHint);
 
 document.getElementById('game-hud').addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return;
