@@ -119,6 +119,15 @@ gcloud run deploy --source .
 
 Pick a region and allow unauthenticated access when asked. The command prints the service URL when it finishes.
 
+## CI/CD (GitHub Actions)
+
+The workflow in `.github/workflows/deploy.yml` runs automatically:
+
+- **Every pull request to `main`:** runs `node test.js`. If any test fails, the check goes red.
+- **Every push or merge to `main`:** runs the tests, and if they pass, deploys the app to Google Cloud Run with `gcloud run deploy --source .`.
+
+The deploy signs in to Google Cloud with a service account key saved as the `GCP_SA_KEY` repository secret. Runs can be watched in the repo's Actions tab.
+
 ## Publish With GitHub Pages
 
 1. Create a new GitHub repository.
