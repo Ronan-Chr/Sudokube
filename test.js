@@ -5,7 +5,10 @@ const config = CONFIGS.easy; // 3×3×3, values 1–9
 function check(label, result, expected) {
   const pass = result === expected;
   console.log(`${pass ? '✅' : '❌'} ${label}`);
-  if (!pass) console.error(`   expected ${expected}, got ${result}`);
+  if (!pass) {
+    console.error(`   expected ${expected}, got ${result}`);
+    process.exitCode = 1;
+  }
 }
 
 // ── Test 1: empty grid is valid ───────────────────────────────
