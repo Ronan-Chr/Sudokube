@@ -1,5 +1,5 @@
 // How to play slideshow. Shows the first time a puzzle starts and can be
-// reopened with the "How to play" button on the game screen.
+// reopened with the "?" buttons on the start screen and the game screen.
 
 const SEEN_KEY = 'sudokube_tutorial_seen';
 
@@ -42,7 +42,7 @@ const SLIDES = [
   },
   {
     title: 'You are ready',
-    text: 'Solve all nine shapes to complete the cube. Your played and completed puzzles are saved in this browser. Open this guide again any time with How to play.',
+    text: 'Solve all nine shapes to complete the cube. Your played and completed puzzles are saved in this browser. Open this guide again any time with the ? button.',
     visual: grid([2, 7, 6, 9, 5, 1, 4, 3, 8].map(n => cell(n, 'solved'))),
   },
 ];
@@ -108,6 +108,14 @@ const STYLES = `
   .tut-btn.primary { background: #e8ff47; border-color: #e8ff47; color: #07070f; font-weight: 700; }
   .tut-btn:disabled { opacity: 0.3; cursor: default; }
   .tut-skip { position: absolute; top: 14px; right: 14px; }
+  .tut-help {
+    width: 31px; height: 31px; padding: 0; margin-left: 4px;
+    border-radius: 50%; letter-spacing: 0; font-size: 13px; font-weight: 700;
+  }
+  .tut-help-front {
+    width: 42px; padding: 0; justify-content: center;
+    border-radius: 50%; letter-spacing: 0; font-size: 15px; font-weight: 700;
+  }
 `;
 
 let current = 0;
@@ -187,15 +195,20 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') show(current - 1);
 }, true);
 
-const hintBtn = document.getElementById('hint-btn');
-if (hintBtn) {
-  const howBtn = document.createElement('button');
-  howBtn.className = 'back-btn';
-  howBtn.id = 'how-to-play-btn';
-  howBtn.textContent = 'How to play';
-  howBtn.addEventListener('click', open);
-  hintBtn.insertAdjacentElement('afterend', howBtn);
+function addHelpButton(anchor, id, className) {
+  if (!anchor) return;
+  const btn = document.createElement('button');
+  btn.className = className;
+  btn.id = id;
+  btn.textContent = '?';
+  btn.title = 'How to play';
+  btn.setAttribute('aria-label', 'How to play');
+  btn.addEventListener('click', open);
+  anchor.insertAdjacentElement('afterend', btn);
 }
+
+addHelpButton(document.getElementById('hint-btn'), 'how-to-play-btn', 'back-btn tut-help');
+addHelpButton(document.getElementById('btn-choose'), 'how-to-play-front-btn', 'btn btn-outline tut-help-front');
 
 const gameHud = document.getElementById('game-hud');
 if (gameHud) {
