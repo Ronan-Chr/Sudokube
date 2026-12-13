@@ -1,5 +1,7 @@
 # Sudokube
 
+[![CI/CD](https://github.com/Ronan-Chr/Sudokube/actions/workflows/deploy.yml/badge.svg)](https://github.com/Ronan-Chr/Sudokube/actions/workflows/deploy.yml)
+
 Sudokube is a browser-based 3D Sudoku puzzle game. It runs entirely in the browser as a static site. The idea is a sudoku board with a z axis making a 3x3x3 cube similar to a Rubik's cube and has 1 through 9 appearing 1 time on each unique axis and having no overlap between them. Its human solvable and harder then you'd think. 
 
 # Why Play
@@ -15,11 +17,17 @@ Its a fun brain game meant to give you something to do to keep your brain stimul
 - **Saving progress:** `storage.js` saves history to `localStorage` (`sudokube_history`) behind one interface, so it can be swapped for the planned backend API.
 - **Tests:** `node test.js` checks the validation, generator and solver in `sudoku3d.js`.
 
+## Features Beyond the MVP
+- **Hints:** the Hint button next to Guide fills one random empty cell on the layer you're looking at with its correct number. Hinted cells show in a slightly darker green than normally solved cells so you can tell them apart.
+- **Cheated Puzzle tag:** opening Guide or using Hint during a puzzle tags it as a "Cheated Puzzle". The tag shows next to the puzzle number and on the completion screen, and it's saved with your progress (`assisted` in `localStorage`) for future leaderboard ideas so assisted solves don't count as clean scores.
+- **How to play slideshow:** `tutorial.js` shows 6 numbered slides the first time you start a puzzle (the goal, moving around the cube, filling in cells, reading the colors, getting help, and you're ready). It can be reopened any time with the round **?** button on the start screen or next to Hint in a game.
+
 ## Project Status
 
-- The game is playable now (500 puzzles, local progress saving).
-- Sprint 1 (MVP), in progress: Docker container, Google Cloud Run deployment, and CI with GitHub Actions running `node test.js`.
-- Sprint 2 (Final): hints and user accounts.
+- The game is complete and playable (500 puzzles, local progress saving).
+- Sprint 1 (MVP), complete: Docker container and Google Cloud Run deployment.
+- Sprint 2 (CI/CD), complete: GitHub Actions runs `node test.js` on every pull request and deploys to Cloud Run on every merge to `main`.
+- Sprint 3 (Features), complete: Hints, the Cheated Puzzle tag and the How to play slideshow.
 
 ## Tech Stack
 
@@ -31,7 +39,7 @@ Front End- JS, HTML/CSS and Three.js for cubes<br>
   Back End- None (Static)<br>
   Database- Local Storage<br>
   Testing- node test.js<br>
-  Deployment- Github Pages<br>
+  Deployment- Docker (nginx) + GitHub Actions + Google Cloud Run<br>
   AI- Used for Animations and Copilot in VScode for manual coding in line suggestions and debugging (Typos)
 </td>
 </tr>
@@ -39,7 +47,7 @@ Front End- JS, HTML/CSS and Three.js for cubes<br>
 
 <table>
 <tr>
-<td width="25%" valign="top"><strong>Planned Tech Stack</strong></td>
+<td width="25%" valign="top"><strong>Future Tech Stack (not built yet)</strong></td>
 <td width="75%">
 Front End- JS, HTML/CSS and Three.js for cubes<br> 
   Back End- Node.js and Express API<br>
@@ -128,6 +136,16 @@ The workflow in `.github/workflows/deploy.yml` runs automatically:
 
 The deploy signs in to Google Cloud with a service account key saved as the `GCP_SA_KEY` repository secret. Runs can be watched in the repo's Actions tab.
 
+## Architecture Decisions
+- **Static site with vanilla JS and Three.js:** the game has no server logic, so plain HTML, CSS and JavaScript modules keep it simple and fast. Three.js is bundled in `vendor/` so the game doesn't depend on a CDN.
+- **nginx on port 8080:** a static site doesn't need a Node server. `nginx:alpine` is small and serves files quickly, and 8080 is the port Cloud Run expects.
+- **Docker:** the same image runs on my PC, in Docker Compose and on Cloud Run, so it works the same everywhere.
+- **Google Cloud Run:** it runs the container from source with a public HTTPS URL and scales to zero when nobody is playing.
+- **localStorage:** progress (played, completed and assisted puzzles) is saved in the browser behind `storage.js`, so it can be swapped for a backend API later without changing the game code.
+- **GitHub Actions:** tests run on every pull request, and `main` only deploys after they pass, so broken code doesn't reach the live site.
+- **No-cache headers:** `nginx.conf` sends `Cache-Control: no-cache` so browsers always check for the latest files after a deploy. Without it, a browser could mix an old cached `storage.js` with a new `index.html` and Play would stop working.
+- **No environment variables or secrets in the app:** it's a static site, so there's nothing to configure at runtime. The only secret is the `GCP_SA_KEY` used by the deploy, and it lives in GitHub's repository secrets, not in the code.
+
 ## Publish With GitHub Pages
 
 1. Create a new GitHub repository.
@@ -188,11 +206,19 @@ SUD4- As a player, I want a wrong number to be replaced cleanly when I enter the
 - [x]
 SUD30- As the developer, I want the app in Docker and deployed to Google Cloud, so that it runs the same everywhere. Description Acceptance criteria: The app builds and runs from a Docker image. A live URL serves the app from Cloud Run
 
-- [ ]
+- [x]
 SUD34- As the developer, I want GitHub Actions to test and deploy on every push, so that bugs are caught early. Description Acceptance criteria: A push to main runs the tests. If the tests pass, the app deploys automatically. Automate the bug catching process
 
 - [x] (Done besides the Actual Deployed Links)
 SUD38- Update the README for the MVP Description Acceptance criteria: Add current status, setup steps (local, Docker, Cloud Run), the Cloud Run URL, and a section on AI tools used. Do it on a feature branch and merge with a PR.
+
+## Sprint Progression (Sprint 2 and 3)
+
+- [x]
+Sprint 2 (CI/CD)- GitHub Actions workflow in `.github/workflows/deploy.yml`, the `GCP_SA_KEY` secret, `test.js` failing the run when a test fails, and the no-cache fix for stale files after a deploy. (AI assisted help for this bug it was working locally then wouldnt even thought it pushed to the deployed URL claude assited to tell me it was mismatch of cached data and suggested it was m y use if nginx authentication wasnt allowing the pushed version)
+
+- [x]
+Sprint 3 (Features)- Hints with darker green hint cells, the Cheated Puzzle tag, and the How to play slideshow with ? buttons on the start screen and in game.
 
 ## AI Tool Usage
 
